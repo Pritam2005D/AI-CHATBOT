@@ -422,41 +422,39 @@ if prompt:
         st.markdown(prompt)
 
     try:
-        stream = client.models.generate_content_stream(
-            model=MODEL_NAME,
-            contents=st.session_state.messages,
-            config=types.GenerateContentConfig(
-                system_instruction=PERSONAS[persona],
-                temperature=temperature_by_style[response_style],
-            ),
-        )
+        try:
+            response = client.models.generate_content(
+                model=MODEL_NAME,
+                contents=st.session_state.messages,
+                config=types.GenerateContentConfig(
+                    system_instruction=PERSONAS[persona],
+                    temperature=temperature_by_style[response_style],
+                ),
+            )
+        except Exception as exc:
+            error_text = str(exc).lower()
+            if not any(
+                marker in error_text
+                for marker in ("404", "429", "503", "not found", "unavailable", "resource exhausted")
+            ):
+                raise
+
+            response = client.models.generate_content(
+                model=FALLBACK_MODEL_NAME,
+                contents=st.session_state.messages,
+                config=types.GenerateContentConfig(
+                    system_instruction=PERSONAS[persona],
+                    temperature=temperature_by_style[response_style],
+                ),
+            )
+
+        assistant_text = getattr(response, "text", "") or ""
+        if not assistant_text:
+            raise RuntimeError("The model returned an empty response.")
 
         def stream_response():
-            try:
-                for chunk in stream:
-                    chunk_text = getattr(chunk, "text", None)
-                    if chunk_text:
-                        yield chunk_text
-            except Exception as exc:
-                error_text = str(exc).lower()
-                if not any(
-                    marker in error_text
-                    for marker in ("404", "429", "503", "not found", "unavailable", "resource exhausted")
-                ):
-                    raise
-
-                fallback_stream = client.models.generate_content_stream(
-                    model=FALLBACK_MODEL_NAME,
-                    contents=st.session_state.messages,
-                    config=types.GenerateContentConfig(
-                        system_instruction=PERSONAS[persona],
-                        temperature=temperature_by_style[response_style],
-                    ),
-                )
-                for chunk in fallback_stream:
-                    chunk_text = getattr(chunk, "text", None)
-                    if chunk_text:
-                        yield chunk_text
+            for index in range(0, len(assistant_text), 3):
+                yield assistant_text[index:index + 3]
 
         with st.chat_message("assistant", avatar=":material/auto_awesome:"):
             assistant_text = st.write_stream(stream_response)
