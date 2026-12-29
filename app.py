@@ -421,50 +421,71 @@ if prompt:
     with st.chat_message("user", avatar=":material/person:"):
         st.markdown(prompt)
 
-    try:
-        try:
-            response = client.models.generate_content(
-                model=MODEL_NAME,
-                contents=st.session_state.messages,
-                config=types.GenerateContentConfig(
-                    system_instruction=PERSONAS[persona],
-                    temperature=temperature_by_style[response_style],
-                    max_output_tokens=512,
-                ),
-            )
-        except Exception as exc:
-            error_text = str(exc).lower()
-            if not any(
-                marker in error_text
-                for marker in ("404", "429", "503", "not found", "unavailable", "resource exhausted")
-            ):
-                raise
+    normalized_prompt = prompt.strip().lower().rstrip("!.,?")
+    greeting_responses = {
+        "hi": "Hello! How can I help you today?",
+        "hello": "Hello! What would you like to work on?",
+        "hey": "Hey! What can I help you with?",
+        "hey there": "Hey there! What would you like to explore?",
+        "good morning": "Good morning! What can I help you build or learn?",
+        "good afternoon": "Good afternoon! What can I help you with?",
+        "good evening": "Good evening! What would you like to work on?",
+    }
 
-            response = client.models.generate_content(
-                model=FALLBACK_MODEL_NAME,
-                contents=st.session_state.messages,
-                config=types.GenerateContentConfig(
-                    system_instruction=PERSONAS[persona],
-                    temperature=temperature_by_style[response_style],
-                    max_output_tokens=512,
-                ),
-            )
-
-        assistant_text = getattr(response, "text", "") or ""
-        if not assistant_text:
-            raise RuntimeError("The model returned an empty response.")
-
-        def stream_response():
-            for index in range(0, len(assistant_text), 3):
-                yield assistant_text[index:index + 3]
-
+    if normalized_prompt in greeting_responses:
         with st.chat_message("assistant", avatar=":material/auto_awesome:"):
-            assistant_text = st.write_stream(stream_response)
-
+            assistant_text = st.write_stream(
+                iter([greeting_responses[normalized_prompt]])
+            )
         st.session_state.messages.append(
             {"role": "model", "parts": [{"text": assistant_text}]}
         )
+    else:
+        try:
+            with st.spinner("Thinking..."):
+                try:
+                    response = client.models.generate_content(
+                        model=MODEL_NAME,
+                        contents=st.session_state.messages,
+                        config=types.GenerateContentConfig(
+                            system_instruction=PERSONAS[persona],
+                            temperature=temperature_by_style[response_style],
+                            max_output_tokens=512,
+                        ),
+                    )
+                except Exception as exc:
+                    error_text = str(exc).lower()
+                    if not any(
+                        marker in error_text
+                        for marker in ("404", "429", "503", "not found", "unavailable", "resource exhausted")
+                    ):
+                        raise
 
-    except Exception as exc:
-        st.session_state.messages.pop()
-        st.error(format_error(exc))
+                    response = client.models.generate_content(
+                        model=FALLBACK_MODEL_NAME,
+                        contents=st.session_state.messages,
+                        config=types.GenerateContentConfig(
+                            system_instruction=PERSONAS[persona],
+                            temperature=temperature_by_style[response_style],
+                            max_output_tokens=512,
+                        ),
+                    )
+
+            assistant_text = getattr(response, "text", "") or ""
+            if not assistant_text:
+                raise RuntimeError("The model returned an empty response.")
+
+            def stream_response():
+                for index in range(0, len(assistant_text), 8):
+                    yield assistant_text[index:index + 8]
+
+            with st.chat_message("assistant", avatar=":material/auto_awesome:"):
+                assistant_text = st.write_stream(stream_response)
+
+            st.session_state.messages.append(
+                {"role": "model", "parts": [{"text": assistant_text}]}
+            )
+
+        except Exception as exc:
+            st.session_state.messages.pop()
+            st.error(format_error(exc))
