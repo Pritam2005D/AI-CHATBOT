@@ -303,8 +303,8 @@ def format_error(exc: Exception) -> str:
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-MODEL_NAME = "gemini-3.5-flash"
-FALLBACK_MODEL_NAME = "gemini-3.5-flash-lite"
+MODEL_NAME = "gemini-3.5-flash-lite"
+FALLBACK_MODEL_NAME = "gemini-flash-lite-latest"
 
 with st.sidebar:
     st.markdown('<div class="sidebar-label">Conversation</div>', unsafe_allow_html=True)
@@ -429,6 +429,7 @@ if prompt:
                 config=types.GenerateContentConfig(
                     system_instruction=PERSONAS[persona],
                     temperature=temperature_by_style[response_style],
+                    max_output_tokens=512,
                 ),
             )
         except Exception as exc:
@@ -445,6 +446,7 @@ if prompt:
                 config=types.GenerateContentConfig(
                     system_instruction=PERSONAS[persona],
                     temperature=temperature_by_style[response_style],
+                    max_output_tokens=512,
                 ),
             )
 
