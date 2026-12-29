@@ -1,4 +1,5 @@
 import os
+import time
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -434,9 +435,12 @@ if prompt:
 
     if normalized_prompt in greeting_responses:
         with st.chat_message("assistant", avatar=":material/auto_awesome:"):
-            assistant_text = st.write_stream(
-                iter([greeting_responses[normalized_prompt]])
-            )
+            def greeting_stream():
+                for character in greeting_responses[normalized_prompt]:
+                    yield character
+                    time.sleep(0.012)
+
+            assistant_text = st.write_stream(greeting_stream)
         st.session_state.messages.append(
             {"role": "model", "parts": [{"text": assistant_text}]}
         )
@@ -476,8 +480,9 @@ if prompt:
                 raise RuntimeError("The model returned an empty response.")
 
             def stream_response():
-                for index in range(0, len(assistant_text), 8):
-                    yield assistant_text[index:index + 8]
+                for character in assistant_text:
+                    yield character
+                    time.sleep(0.012)
 
             with st.chat_message("assistant", avatar=":material/auto_awesome:"):
                 assistant_text = st.write_stream(stream_response)
